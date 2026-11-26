@@ -1,0 +1,108 @@
+{
+  "app": {
+    "name": "AI Pulse",
+    "subtitle": "Merkezi Yapay Zekâ Kota ve Maliyet Takibi",
+    "phase_badge": "Faz 1 · Altyapı"
+  },
+  "nav": {
+    "overview": "Genel Bakış",
+    "accounts": "Bağlı Hesaplar",
+    "quotas": "Kullanım Limitleri",
+    "history": "Kullanım Geçmişi",
+    "api_spend": "API Harcamaları",
+    "subscriptions": "Abonelikler",
+    "notifications": "Bildirimler",
+    "settings": "Ayarlar"
+  },
+  "actions": {
+    "add_account": "Hesap Ekle",
+    "sync_all": "Senkronize Et",
+    "save": "Kaydet",
+    "cancel": "İptal",
+    "delete": "Sil",
+    "edit": "Düzenle",
+    "close": "Kapat",
+    "export_json": "Ayarları Dışa Aktar",
+    "import_json": "Ayarları İçe Aktar",
+    "export_csv": "CSV Dışa Aktar",
+    "add_quota": "Kota Ekle / Güncelle",
+    "add_spend": "API Kaydı Ekle"
+  },
+  "health": {
+    "healthy": "İyi",
+    "moderate": "Orta",
+    "low": "Düşük",
+    "critical": "Kritik",
+    "unavailable": "Erişilemiyor"
+  },
+  "data_status": {
+    "verified": "Doğrulanmış",
+    "estimated": "Tahmini",
+    "manual": "Manuel",
+    "unavailable": "Veri Erişilemiyor",
+    "disconnected": "Bağlantı Kesildi"
+  },
+  "windows": {
+    "hourly": "Saatlik",
+    "five_hour": "5 Saatlik",
+    "daily": "Günlük",
+    "weekly": "Haftalık",
+    "monthly": "Aylık",
+    "lifetime": "Toplam",
+    "custom": "Özel"
+  },
+  "overview": {
+    "critical_quota": "En Kritik Kota",
+    "active_alerts": "Aktif Uyarılar",
+    "monthly_subs": "Aylık Abonelik Toplamı",
+    "api_balances": "API Kredi Bakiyeleri",
+    "no_accounts_title": "Henüz bağlı hesap yok",
+    "no_accounts_desc": "17 desteklenen platformdan bir hesap ekleyin. API anahtarları yalnızca Windows Credential Manager'da saklanır; abonelikler ve kotalar asla sahte veriyle doldurulmaz.",
+    "honest_note": "Farklı birimlere sahip kotalar (token, mesaj, kredi) yanıltıcı tek bir genel yüzdede toplanmaz."
+  },
+  "accounts": {
+    "all_groups": "Tüm Gruplar",
+    "new_group": "Yeni Grup",
+    "widget_visible": "Widget'ta Göster",
+    "enabled": "Aktif",
+    "disabled": "Devre Dışı",
+    "drag_hint": "Sıralamak için sürükleyin",
+    "delete_confirm": "Hesap ve Windows Credential Manager'daki kimlik bilgisi kalıcı olarak silinecektir."
+  },
+  "widget": {
+    "title": "Masaüstü Widget'ı",
+    "visible": "Widget Görünür",
+    "view_mode": "Görünüm Modu",
+    "mode_pill": "Kapsül (Ultra Minimal)",
+    "mode_compact": "Kompakt",
+    "mode_expanded": "Genişletilmiş",
+    "always_on_top": "Her Zaman Üstte",
+    "is_pinned": "Ekrana Pinle (Konumu Kilitle)",
+    "click_through": "Tıklama Geçişi (Çalışırken Etkilemez)",
+    "auto_fade": "Fare Yaklaşınca Saydamlaş",
+    "skip_taskbar": "Görev Çubuğundan Gizle",
+    "opacity": "Şeffaflık",
+    "snap_corners": "Ekran Köşesine Hizala",
+    "empty": "Hesap yok",
+    "pinned_badge": "Pinli"
+  },
+  "settings": {
+    "appearance": "Görünüm & Dil",
+    "theme": "Tema",
+    "theme_dark": "Koyu",
+    "theme_light": "Açık",
+    "theme_system": "Sistem",
+    "language": "Dil",
+    "sync_tray": "Senkronizasyon & Sistem Tepsisi",
+    "sync_interval": "Senkronizasyon Aralığı",
+    "manual_only": "Manuel",
+    "minutes": "dakika",
+    "minimize_to_tray": "Kapatınca sistem tepsisinde çalışmaya devam et",
+    "release_memory": "Tepsiye inince pencere belleğini serbest bırak (<100 MB hedefi)",
+    "autostart": "Windows başlangıcında otomatik başlat",
+    "cli_opt_in": "Yerel CLI kullanım loglarını okumaya izin ver (Claude Code / Codex CLI)",
+    "security": "Güvenlik, Bellek & Veri",
+    "ram_usage": "Canlı Bellek Kullanımı",
+    "telemetry_off": "Telemetri kapalı · Sıfır bulut sunucusu · Anahtarlar Windows Credential Manager'da"
+  }
+}

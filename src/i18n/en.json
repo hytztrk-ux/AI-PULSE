@@ -1,0 +1,108 @@
+{
+  "app": {
+    "name": "AI Pulse",
+    "subtitle": "Centralized AI Quota & Spend Monitor",
+    "phase_badge": "Phase 1 · Foundation"
+  },
+  "nav": {
+    "overview": "Overview",
+    "accounts": "Connected Accounts",
+    "quotas": "Usage Limits",
+    "history": "Usage History",
+    "api_spend": "API Spend",
+    "subscriptions": "Subscriptions",
+    "notifications": "Notifications",
+    "settings": "Settings"
+  },
+  "actions": {
+    "add_account": "Add Account",
+    "sync_all": "Sync All",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "export_json": "Export Settings",
+    "import_json": "Import Settings",
+    "export_csv": "Export CSV",
+    "add_quota": "Add / Update Quota",
+    "add_spend": "Add API Record"
+  },
+  "health": {
+    "healthy": "Healthy",
+    "moderate": "Moderate",
+    "low": "Low",
+    "critical": "Critical",
+    "unavailable": "Unavailable"
+  },
+  "data_status": {
+    "verified": "Verified",
+    "estimated": "Estimated",
+    "manual": "Manual",
+    "unavailable": "Data Unavailable",
+    "disconnected": "Disconnected"
+  },
+  "windows": {
+    "hourly": "Hourly",
+    "five_hour": "5-Hour",
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "lifetime": "Lifetime",
+    "custom": "Custom"
+  },
+  "overview": {
+    "critical_quota": "Most Critical Quota",
+    "active_alerts": "Active Alerts",
+    "monthly_subs": "Monthly Subscriptions",
+    "api_balances": "API Credit Balances",
+    "no_accounts_title": "No accounts connected yet",
+    "no_accounts_desc": "Connect an account from the 17 supported platforms. API keys are stored exclusively in Windows Credential Manager; no fake quota data is ever generated.",
+    "honest_note": "Quotas with incompatible units (tokens, messages, credits) are never summed into a misleading global percentage."
+  },
+  "accounts": {
+    "all_groups": "All Groups",
+    "new_group": "New Group",
+    "widget_visible": "Show in Widget",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "drag_hint": "Drag to reorder",
+    "delete_confirm": "This removes the account and permanently deletes its credential from Windows Credential Manager."
+  },
+  "widget": {
+    "title": "Desktop Widget",
+    "visible": "Widget Visible",
+    "view_mode": "View Mode",
+    "mode_pill": "Pill (Ultra Minimal)",
+    "mode_compact": "Compact",
+    "mode_expanded": "Expanded",
+    "always_on_top": "Always on Top",
+    "is_pinned": "Pin Position (Lock)",
+    "click_through": "Click-Through (Non-intrusive)",
+    "auto_fade": "Auto-Fade on Hover",
+    "skip_taskbar": "Hide from Taskbar",
+    "opacity": "Opacity",
+    "snap_corners": "Snap to Corner",
+    "empty": "No accounts",
+    "pinned_badge": "Pinned"
+  },
+  "settings": {
+    "appearance": "Appearance & Language",
+    "theme": "Theme",
+    "theme_dark": "Dark",
+    "theme_light": "Light",
+    "theme_system": "System",
+    "language": "Language",
+    "sync_tray": "Sync & System Tray",
+    "sync_interval": "Sync Interval",
+    "manual_only": "Manual",
+    "minutes": "min",
+    "minimize_to_tray": "Keep running in system tray on close",
+    "release_memory": "Release window memory when minimized (<100 MB target)",
+    "autostart": "Launch automatically on Windows startup",
+    "cli_opt_in": "Allow reading local CLI usage logs (Claude Code / Codex CLI)",
+    "security": "Security, Memory & Data",
+    "ram_usage": "Live Process Memory",
+    "telemetry_off": "Telemetry disabled · Zero cloud backend · Secrets in Windows Credential Manager"
+  }
+}
