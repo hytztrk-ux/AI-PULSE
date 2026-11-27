@@ -413,35 +413,85 @@ pub fn parse_claude_jsonl_usage(content: &str) -> i64 {
         if let Some(u) = v.get("message").and_then(|m| m.get("usage")).or_else(|| v.get("usage")) {
             total += u.get("input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
             total += u.get("output_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
+            total += u.get("cache_creation_input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
+            total += u.get("cache_read_input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
         }
     }
     total
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct CodexParsedSession {
+    pub tokens: i64,
+    pub five_hr_rem: Option<f64>,
+    pub five_hr_reset: Option<i64>,
+    pub weekly_rem: Option<f64>,
+    pub weekly_reset: Option<i64>,
+}
+
+fn parse_reset_timestamp(val: Option<&Value>) -> Option<i64> {
+    let v = val?;
+    if let Some(n) = v.as_i64() {
+        return Some(if n > 1_000_000_000_000 { n / 1000 } else { n });
+    }
+    v.as_str()
+        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+        .map(|dt| dt.timestamp())
+}
+
 // ---------- Codex CLI Local JSONL Parser ----------
-pub fn parse_codex_jsonl_lines(content: &str) -> (i64, Option<f64>, Option<f64>) {
-    let mut tokens = 0i64;
-    let mut five_hr_rem: Option<f64> = None;
-    let mut weekly_rem: Option<f64> = None;
+pub fn parse_codex_jsonl_lines(content: &str) -> CodexParsedSession {
+    let mut direct_tokens = 0i64;
+    let mut max_cumulative_tokens = 0i64;
+    let mut out = CodexParsedSession::default();
 
     for line in content.lines() {
         let Ok(v) = serde_json::from_str::<Value>(line) else {
             continue;
         };
-        if let Some(u) = v.get("usage").or_else(|| v.get("info").and_then(|i| i.get("total_token_usage"))) {
-            tokens += u.get("input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
-            tokens += u.get("output_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
+        let root = v.get("payload").unwrap_or(&v);
+
+        if let Some(u) = root.get("usage") {
+            direct_tokens += u.get("input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
+            direct_tokens += u.get("output_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
         }
-        if let Some(rl) = v.get("rate_limits") {
-            if let Some(p) = rl.get("primary").and_then(|x| x.get("used_percent")).and_then(|n| n.as_f64()) {
-                five_hr_rem = Some((100.0 - p).clamp(0.0, 100.0));
+        if let Some(info) = root.get("info") {
+            if let Some(tot) = info.get("total_token_usage") {
+                let sum = tot
+                    .get("total_tokens")
+                    .and_then(|x| x.as_i64())
+                    .unwrap_or_else(|| {
+                        tot.get("input_tokens").and_then(|x| x.as_i64()).unwrap_or(0)
+                            + tot.get("output_tokens").and_then(|x| x.as_i64()).unwrap_or(0)
+                    });
+                max_cumulative_tokens = max_cumulative_tokens.max(sum);
+            } else if let Some(last) = info.get("last_token_usage") {
+                direct_tokens += last.get("input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
+                direct_tokens += last.get("output_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
             }
-            if let Some(s) = rl.get("secondary").and_then(|x| x.get("used_percent")).and_then(|n| n.as_f64()) {
-                weekly_rem = Some((100.0 - s).clamp(0.0, 100.0));
+        }
+        if let Some(rl) = root.get("rate_limits") {
+            if let Some(primary) = rl.get("primary") {
+                if let Some(p) = primary.get("used_percent").and_then(|n| n.as_f64()) {
+                    out.five_hr_rem = Some((100.0 - p).clamp(0.0, 100.0));
+                    out.five_hr_reset = parse_reset_timestamp(primary.get("resets_at"));
+                }
+            }
+            if let Some(secondary) = rl.get("secondary") {
+                if let Some(s) = secondary.get("used_percent").and_then(|n| n.as_f64()) {
+                    out.weekly_rem = Some((100.0 - s).clamp(0.0, 100.0));
+                    out.weekly_reset = parse_reset_timestamp(secondary.get("resets_at"));
+                }
             }
         }
     }
-    (tokens, five_hr_rem, weekly_rem)
+
+    out.tokens = if max_cumulative_tokens > 0 {
+        max_cumulative_tokens
+    } else {
+        direct_tokens
+    };
+    out
 }
 
 // ---------- Zhipu AI GLM Monitor Parser ----------
@@ -517,9 +567,9 @@ pub fn parse_gcp_monitoring_json(val: &Value) -> i64 {
 }
 
 fn collect_recent_files(root: &PathBuf, ext: &str, max_files: usize) -> Vec<PathBuf> {
-    let mut files = Vec::new();
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
     if !root.exists() {
-        return files;
+        return vec![];
     }
     let mut stack = vec![root.clone()];
     while let Some(dir) = stack.pop() {
@@ -531,14 +581,18 @@ fn collect_recent_files(root: &PathBuf, ext: &str, max_files: usize) -> Vec<Path
             if p.is_dir() {
                 stack.push(p);
             } else if p.extension().and_then(|e| e.to_str()) == Some(ext) {
-                files.push(p);
-                if files.len() >= max_files {
-                    return files;
-                }
+                let mtime = entry
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+                files.push((mtime, p));
             }
         }
     }
-    files
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    files.truncate(max_files);
+    files.reverse();
+    files.into_iter().map(|(_, p)| p).collect()
 }
 
 // ---------- Concrete MVP Adapters ----------
@@ -612,19 +666,27 @@ impl ProviderAdapter for OpenAiCodexAdapter {
                     .map(PathBuf::from)
                     .or_else(|| dirs::home_dir().map(|h| h.join(".codex").join("sessions")))
                     .ok_or_else(|| AdapterError::Unavailable("Cannot resolve ~/.codex directory".into()))?;
-                let files = collect_recent_files(&root, "jsonl", 20);
+                let files = collect_recent_files(&root, "jsonl", 25);
                 if files.is_empty() {
                     return Err(AdapterError::Unavailable("No ~/.codex/sessions JSONL files found".into()));
                 }
                 let mut total_tokens = 0i64;
                 let mut latest_5h = None;
+                let mut latest_5h_reset = None;
                 let mut latest_wk = None;
+                let mut latest_wk_reset = None;
                 for f in files {
                     if let Ok(txt) = std::fs::read_to_string(&f) {
-                        let (t, fh, wk) = parse_codex_jsonl_lines(&txt);
-                        total_tokens += t;
-                        if fh.is_some() { latest_5h = fh; }
-                        if wk.is_some() { latest_wk = wk; }
+                        let parsed = parse_codex_jsonl_lines(&txt);
+                        total_tokens += parsed.tokens;
+                        if parsed.five_hr_rem.is_some() {
+                            latest_5h = parsed.five_hr_rem;
+                            latest_5h_reset = parsed.five_hr_reset;
+                        }
+                        if parsed.weekly_rem.is_some() {
+                            latest_wk = parsed.weekly_rem;
+                            latest_wk_reset = parsed.weekly_reset;
+                        }
                     }
                 }
                 let mut buckets = vec![UpsertQuotaInput {
@@ -655,7 +717,7 @@ impl ProviderAdapter for OpenAiCodexAdapter {
                         used_value: Some(100.0 - p5),
                         remaining_value: Some(p5),
                         remaining_percent: Some(p5),
-                        reset_at: None,
+                        reset_at: latest_5h_reset,
                         data_status: DataStatus::Estimated,
                     });
                 }
@@ -672,7 +734,7 @@ impl ProviderAdapter for OpenAiCodexAdapter {
                         used_value: Some(100.0 - pw),
                         remaining_value: Some(pw),
                         remaining_percent: Some(pw),
-                        reset_at: None,
+                        reset_at: latest_wk_reset,
                         data_status: DataStatus::Estimated,
                     });
                 }
@@ -1070,9 +1132,20 @@ mod tests {
         assert_eq!(buckets[0].reset_at, Some(1764200000));
 
         let codex = "{\"usage\":{\"input_tokens\":500,\"output_tokens\":200},\"rate_limits\":{\"primary\":{\"used_percent\":40},\"secondary\":{\"used_percent\":15}}}";
-        let (tok, fh, wk) = parse_codex_jsonl_lines(codex);
-        assert_eq!(tok, 700);
-        assert_eq!(fh, Some(60.0));
-        assert_eq!(wk, Some(85.0));
+        let parsed_top = parse_codex_jsonl_lines(codex);
+        assert_eq!(parsed_top.tokens, 700);
+        assert_eq!(parsed_top.five_hr_rem, Some(60.0));
+        assert_eq!(parsed_top.weekly_rem, Some(85.0));
+
+        let codex_payload = concat!(
+            "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"total_token_usage\":{\"total_tokens\":1000}},\"rate_limits\":{\"primary\":{\"used_percent\":10,\"resets_at\":1764200000},\"secondary\":{\"used_percent\":5}}}}\n",
+            "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"total_token_usage\":{\"total_tokens\":2500}},\"rate_limits\":{\"primary\":{\"used_percent\":25,\"resets_at\":1764200000},\"secondary\":{\"used_percent\":12,\"resets_at\":1764700000}}}}"
+        );
+        let parsed_payload = parse_codex_jsonl_lines(codex_payload);
+        assert_eq!(parsed_payload.tokens, 2500);
+        assert_eq!(parsed_payload.five_hr_rem, Some(75.0));
+        assert_eq!(parsed_payload.five_hr_reset, Some(1764200000));
+        assert_eq!(parsed_payload.weekly_rem, Some(88.0));
+        assert_eq!(parsed_payload.weekly_reset, Some(1764700000));
     }
 }

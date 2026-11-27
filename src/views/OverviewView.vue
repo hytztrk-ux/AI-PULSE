@@ -50,6 +50,24 @@ const apiBalancesByCurrency = computed(() => {
 function bucketsForAccount(accountId: string) {
   return store.quotaBuckets.filter((b) => b.account_id === accountId);
 }
+
+function accountModeLabel(mode: string): string {
+  const isTr = store.settings.language === "tr";
+  if (mode === "subscription") return isTr ? "Abonelik" : "Subscription";
+  if (mode === "hybrid") return isTr ? "Hibrit" : "Hybrid";
+  return "API";
+}
+
+function accountEffectiveDataStatus(acc: (typeof store.accounts)[number]) {
+  const list = bucketsForAccount(acc.id);
+  if (list.some((b) => b.data_status === "verified")) return "verified" as const;
+  if (list.some((b) => b.data_status === "estimated")) return "estimated" as const;
+  if (list.some((b) => b.data_status === "manual")) return "manual" as const;
+  if (acc.connection_status === "connected") return "verified" as const;
+  if (acc.connection_status === "manual_only") return "manual" as const;
+  if (acc.connection_status === "disconnected") return "disconnected" as const;
+  return "unavailable" as const;
+}
 </script>
 
 <template>
@@ -153,8 +171,8 @@ function bucketsForAccount(accountId: string) {
             <span v-if="acc.account_identifier" class="text-[11px] text-[var(--text-muted)]">
               {{ acc.account_identifier }}
             </span>
-            <span class="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--text-muted)]">
-              {{ acc.account_mode }}
+            <span class="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+              {{ accountModeLabel(acc.account_mode) }}
             </span>
           </div>
           <div class="flex items-center gap-1.5">
@@ -165,15 +183,7 @@ function bucketsForAccount(accountId: string) {
             >
               <ExternalLink class="h-3 w-3" />
             </button>
-            <DataStatusPill
-              :status="
-                acc.connection_status === 'connected'
-                  ? 'verified'
-                  : acc.connection_status === 'manual_only'
-                  ? 'manual'
-                  : 'unavailable'
-              "
-            />
+            <DataStatusPill :status="accountEffectiveDataStatus(acc)" />
           </div>
         </div>
 
@@ -183,8 +193,8 @@ function bucketsForAccount(accountId: string) {
         <div v-else class="mt-2.5 text-[11px] text-[var(--text-muted)]">
           {{
             store.settings.language === "tr"
-              ? "Bu hesap için henüz kota kaydı yok. Kullanım Limitleri sekmesinden ekleyebilir veya Faz 2 canlı senkronizasyonunu bekleyebilirsiniz."
-              : "No quota buckets recorded yet. Add a manual quota in Usage Limits or sync when live adapter is enabled."
+              ? "Bu hesap için henüz otomatik kota verisi alınamadı. Kullanım Limitleri sekmesinden manuel kota ekleyebilir veya üstten Senkronize Et'e tıklayabilirsiniz."
+              : "No quota data retrieved yet. Add a manual quota in Usage Limits or click Sync All above."
           }}
         </div>
       </div>

@@ -12,7 +12,16 @@ const props = defineProps<{
 
 const store = useAppStore();
 
+const isUsageOnly = computed(
+  () =>
+    (props.bucket.remaining_percent === null || props.bucket.remaining_percent === undefined) &&
+    props.bucket.used_value !== null &&
+    props.bucket.data_status !== "unavailable" &&
+    props.bucket.data_status !== "disconnected"
+);
+
 const barColor = computed(() => {
+  if (isUsageOnly.value) return "bg-zinc-400";
   switch (props.bucket.health_level) {
     case "healthy":
       return "bg-emerald-500";
@@ -28,23 +37,37 @@ const barColor = computed(() => {
 });
 
 const widthPct = computed(() => {
+  if (isUsageOnly.value) return 100;
   if (props.bucket.remaining_percent === null || props.bucket.remaining_percent === undefined) {
     return 0;
   }
   return Math.max(0, Math.min(100, props.bucket.remaining_percent));
 });
 
+function formatCompact(val: number, unit: string): string {
+  if (unit === "usd" || unit === "eur" || unit === "try" || unit === "cny") {
+    return val.toFixed(2);
+  }
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`;
+  if (val >= 1_000) return `${(val / 1_000).toFixed(1)}K`;
+  return Number.isInteger(val) ? `${val}` : val.toFixed(1);
+}
+
 const unitSummary = computed(() => {
   const b = props.bucket;
   const unit = b.unit.toUpperCase();
   if (b.remaining_value !== null && b.limit_value !== null) {
-    return `${b.remaining_value} / ${b.limit_value} ${unit}`;
+    return `${formatCompact(b.remaining_value, b.unit)} / ${formatCompact(b.limit_value, b.unit)} ${unit}`;
   }
   if (b.used_value !== null && b.limit_value !== null) {
-    return `${b.used_value} / ${b.limit_value} ${unit}`;
+    return `${formatCompact(b.used_value, b.unit)} / ${formatCompact(b.limit_value, b.unit)} ${unit}`;
   }
   if (b.remaining_value !== null) {
-    return `${b.remaining_value} ${unit}`;
+    return `${formatCompact(b.remaining_value, b.unit)} ${unit}`;
+  }
+  if (b.used_value !== null) {
+    const prefix = store.settings.language === "tr" ? "Kullanılan" : "Used";
+    return `${prefix}: ${formatCompact(b.used_value, b.unit)} ${unit}`;
   }
   return "—";
 });
@@ -67,7 +90,14 @@ const unitSummary = computed(() => {
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <DataStatusPill :status="bucket.data_status" />
-        <StatusBadge :level="bucket.health_level" :percent="bucket.remaining_percent" />
+        <span
+          v-if="isUsageOnly"
+          class="inline-flex items-center gap-1.5 rounded border border-zinc-500/30 bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-medium text-zinc-300"
+        >
+          <span class="h-1.5 w-1.5 rounded-full bg-zinc-400" />
+          <span>{{ store.settings.language === "tr" ? "Ölçülen" : "Tracked" }}</span>
+        </span>
+        <StatusBadge v-else :level="bucket.health_level" :percent="bucket.remaining_percent" />
       </div>
     </div>
 

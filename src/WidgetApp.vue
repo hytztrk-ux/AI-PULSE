@@ -47,26 +47,43 @@ function healthColor(level: HealthLevel | undefined): string {
   }
 }
 
-function formatPillValue(acc: Account): { text: string; level: HealthLevel; pct: number } {
+function formatCompactCount(val: number): string {
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
+  if (val >= 1_000) return `${(val / 1_000).toFixed(0)}K`;
+  return `${Math.round(val)}`;
+}
+
+function formatPillValue(acc: Account): { text: string; color: string; pct: number } {
   const b = primaryBucket(acc.id);
   if (!b) {
-    return { text: "—", level: "unavailable", pct: 0 };
+    return { text: "—", color: "#71717a", pct: 0 };
   }
   if (b.category === "api_balance" && b.remaining_value !== null) {
     return {
       text: `${b.remaining_value.toFixed(1)}`,
-      level: b.health_level,
+      color: healthColor(b.health_level),
       pct: b.remaining_percent ?? 100,
     };
   }
   if (b.remaining_percent !== null) {
     return {
       text: `${Math.round(b.remaining_percent)}%`,
-      level: b.health_level,
+      color: healthColor(b.health_level),
       pct: b.remaining_percent,
     };
   }
-  return { text: "—", level: "unavailable", pct: 0 };
+  if (
+    b.used_value !== null &&
+    b.data_status !== "unavailable" &&
+    b.data_status !== "disconnected"
+  ) {
+    return {
+      text: formatCompactCount(b.used_value),
+      color: "#a1a1aa",
+      pct: 100,
+    };
+  }
+  return { text: "—", color: "#71717a", pct: 0 };
 }
 
 async function syncWindowSize() {
@@ -187,7 +204,7 @@ onUnmounted(() => {
                 class="h-full rounded-full"
                 :style="{
                   width: `${Math.max(8, formatPillValue(acc).pct)}%`,
-                  backgroundColor: healthColor(formatPillValue(acc).level),
+                  backgroundColor: formatPillValue(acc).color,
                 }"
               />
             </div>
@@ -216,7 +233,7 @@ onUnmounted(() => {
               class="h-full rounded-full"
               :style="{
                 width: `${formatPillValue(acc).pct}%`,
-                backgroundColor: healthColor(formatPillValue(acc).level),
+                backgroundColor: formatPillValue(acc).color,
               }"
             />
           </div>
