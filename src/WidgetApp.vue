@@ -86,6 +86,35 @@ function formatPillValue(acc: Account): { text: string; color: string; pct: numb
   return { text: "—", color: "#71717a", pct: 0 };
 }
 
+function formatExpandedBucket(b: QuotaBucket): { text: string; color: string; pct: number } {
+  if (b.category === "api_balance" && b.remaining_value !== null) {
+    return {
+      text: `${b.remaining_value.toFixed(1)}`,
+      color: healthColor(b.health_level),
+      pct: b.remaining_percent ?? 100,
+    };
+  }
+  if (b.remaining_percent !== null) {
+    return {
+      text: `${Math.round(b.remaining_percent)}%`,
+      color: healthColor(b.health_level),
+      pct: b.remaining_percent,
+    };
+  }
+  if (
+    b.used_value !== null &&
+    b.data_status !== "unavailable" &&
+    b.data_status !== "disconnected"
+  ) {
+    return {
+      text: formatCompactCount(b.used_value),
+      color: "#a1a1aa",
+      pct: 100,
+    };
+  }
+  return { text: "—", color: "#71717a", pct: 0 };
+}
+
 async function syncWindowSize() {
   await nextTick();
   const el = containerRef.value;
@@ -169,7 +198,7 @@ onUnmounted(() => {
           ? 'rounded-full px-3 py-1.5'
           : viewMode === 'compact'
           ? 'rounded-lg w-[236px] p-2.5'
-          : 'rounded-lg w-[316px] p-3',
+          : 'rounded-lg w-[348px] p-3',
         settings?.widget.is_pinned ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
       ]"
       :style="{ opacity: effectiveOpacity }"
@@ -272,18 +301,18 @@ onUnmounted(() => {
             :key="b.id"
             class="flex items-center gap-2 pl-5 text-[10px]"
           >
-            <span class="w-20 truncate text-[var(--text-secondary)]">{{ b.label }}</span>
+            <span class="w-28 truncate text-[var(--text-secondary)]">{{ b.label }}</span>
             <div class="h-1 flex-1 overflow-hidden rounded-full bg-[var(--bg-elevated)]">
               <div
                 class="h-full rounded-full"
                 :style="{
-                  width: `${b.remaining_percent ?? 0}%`,
-                  backgroundColor: healthColor(b.health_level),
+                  width: `${formatExpandedBucket(b).pct}%`,
+                  backgroundColor: formatExpandedBucket(b).color,
                 }"
               />
             </div>
-            <span class="w-10 text-right font-mono tabular-nums">
-              {{ b.remaining_percent !== null ? `${Math.round(b.remaining_percent)}%` : "—" }}
+            <span class="w-12 text-right font-mono tabular-nums">
+              {{ formatExpandedBucket(b).text }}
             </span>
           </div>
         </div>

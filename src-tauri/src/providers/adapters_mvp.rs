@@ -332,16 +332,21 @@ async fn sync_anthropic_admin(ctx: &AdapterSyncContext) -> Result<AdapterSyncOut
 
 // ---------- Claude Code StatusLine & JSONL Parsers ----------
 pub fn parse_claude_statusline_json(raw: &str) -> Vec<UpsertQuotaInput> {
-    let Ok(val) = serde_json::from_str::<Value>(raw) else {
+    let clean = raw.trim_start_matches('\u{feff}').trim();
+    let Ok(val) = serde_json::from_str::<Value>(clean) else {
         return vec![];
     };
     let mut out = Vec::new();
     let rl = val.get("rate_limits").unwrap_or(&val);
 
     if let Some(fh) = rl.get("five_hour") {
-        let used = fh.get("used_percent").and_then(|x| x.as_f64());
+        let used = fh
+            .get("used_percentage")
+            .or_else(|| fh.get("used_percent"))
+            .and_then(|x| x.as_f64());
         let rem = fh
-            .get("remaining_percent")
+            .get("remaining_percentage")
+            .or_else(|| fh.get("remaining_percent"))
             .and_then(|x| x.as_f64())
             .or_else(|| used.map(|u| (100.0 - u).clamp(0.0, 100.0)));
         let reset_at = fh.get("resets_at").and_then(|x| {
@@ -358,7 +363,11 @@ pub fn parse_claude_statusline_json(raw: &str) -> Vec<UpsertQuotaInput> {
                 label: "Claude Code 5 Saat".into(),
                 category: QuotaCategory::SubscriptionQuota,
                 window_type: WindowType::FiveHour,
-                model_id: val.get("model").and_then(|m| m.get("id")).and_then(|i| i.as_str()).map(ToString::to_string),
+                model_id: val
+                    .get("model")
+                    .and_then(|m| m.get("id"))
+                    .and_then(|i| i.as_str())
+                    .map(ToString::to_string),
                 unit: QuotaUnit::Percent,
                 limit_value: Some(100.0),
                 used_value: used,
@@ -370,10 +379,14 @@ pub fn parse_claude_statusline_json(raw: &str) -> Vec<UpsertQuotaInput> {
         }
     }
 
-    if let Some(wk) = rl.get("weekly").or_else(|| rl.get("seven_day")) {
-        let used = wk.get("used_percent").and_then(|x| x.as_f64());
+    if let Some(wk) = rl.get("seven_day").or_else(|| rl.get("weekly")) {
+        let used = wk
+            .get("used_percentage")
+            .or_else(|| wk.get("used_percent"))
+            .and_then(|x| x.as_f64());
         let rem = wk
-            .get("remaining_percent")
+            .get("remaining_percentage")
+            .or_else(|| wk.get("remaining_percent"))
             .and_then(|x| x.as_f64())
             .or_else(|| used.map(|u| (100.0 - u).clamp(0.0, 100.0)));
         let reset_at = wk.get("resets_at").and_then(|x| {
@@ -1110,11 +1123,13 @@ mod tests {
         let (usd, _) = parse_anthropic_cost_json(&cost, "acc2");
         assert_eq!(usd, Some(12.5));
 
-        let status = r#"{"model":{"id":"claude-sonnet-4"},"rate_limits":{"five_hour":{"used_percent":35,"resets_at":1764200000},"weekly":{"used_percent":12}}}"#;
+        let status = "\u{feff}{\"model\":{\"id\":\"claude-sonnet-4\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":34,\"resets_at\":1764200000},\"seven_day\":{\"used_percentage\":12,\"resets_at\":1764700000}}}";
         let buckets = parse_claude_statusline_json(status);
         assert_eq!(buckets.len(), 2);
-        assert_eq!(buckets[0].remaining_percent, Some(65.0));
+        assert_eq!(buckets[0].remaining_percent, Some(66.0));
+        assert_eq!(buckets[0].reset_at, Some(1764200000));
         assert_eq!(buckets[1].remaining_percent, Some(88.0));
+        assert_eq!(buckets[1].reset_at, Some(1764700000));
     }
 
     #[test]

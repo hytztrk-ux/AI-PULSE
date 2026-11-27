@@ -399,8 +399,45 @@ pub fn list_quick_presets() -> Vec<QuickPreset> {
     ]
 }
 
+const CLAUDE_STATUSLINE_SCRIPT: &str = r#"import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+let raw = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => {
+  raw += chunk;
+});
+process.stdin.on("end", () => {
+  const dir = path.join(os.homedir(), ".claude");
+  const outPath = path.join(dir, "ai-pulse-status.json");
+  try {
+    const next = JSON.parse(raw || "{}");
+    if (!next.rate_limits && fs.existsSync(outPath)) {
+      try {
+        const prev = JSON.parse(fs.readFileSync(outPath, "utf8"));
+        if (prev.rate_limits) next.rate_limits = prev.rate_limits;
+      } catch {}
+    }
+    fs.writeFileSync(outPath, JSON.stringify(next, null, 2), "utf8");
+    const rl = next.rate_limits || {};
+    const parts = [];
+    if (rl.five_hour && typeof rl.five_hour.used_percentage === "number") {
+      parts.push(`5h:${Math.max(0, Math.round(100 - rl.five_hour.used_percentage))}%`);
+    }
+    if (rl.seven_day && typeof rl.seven_day.used_percentage === "number") {
+      parts.push(`7d:${Math.max(0, Math.round(100 - rl.seven_day.used_percentage))}%`);
+    }
+    if (parts.length > 0) process.stdout.write(`AI Pulse ${parts.join(" ")}`);
+  } catch {}
+});
+"#;
+
 /// Safely merges AI Pulse `statusLine` hook into `~/.claude/settings.json` without removing existing settings.
-pub fn merge_claude_statusline_json(existing_raw: Option<&str>) -> AppResult<String> {
+pub fn merge_claude_statusline_json(
+    existing_raw: Option<&str>,
+    command: &str,
+) -> AppResult<String> {
     let mut root: Value = match existing_raw {
         Some(raw) if !raw.trim().is_empty() => serde_json::from_str(raw)?,
         _ => serde_json::json!({}),
@@ -413,7 +450,7 @@ pub fn merge_claude_statusline_json(existing_raw: Option<&str>) -> AppResult<Str
         "statusLine".into(),
         serde_json::json!({
             "type": "command",
-            "command": "powershell -NoProfile -Command \"$input | Out-File -Encoding utf8 $env:USERPROFILE\\.claude\\ai-pulse-status.json\""
+            "command": command
         }),
     );
 
@@ -425,8 +462,13 @@ pub fn install_claude_code_hook() -> AppResult<String> {
         .map(|h| h.join(".claude"))
         .ok_or_else(|| AppError::Internal("Cannot resolve user home directory".into()))?;
     std::fs::create_dir_all(&claude_dir)?;
-    let settings_path = claude_dir.join("settings.json");
 
+    let script_path = claude_dir.join("ai-pulse-statusline.mjs");
+    std::fs::write(&script_path, CLAUDE_STATUSLINE_SCRIPT)?;
+    let script_forward = script_path.to_string_lossy().replace('\\', "/");
+    let command = format!("node \"{script_forward}\"");
+
+    let settings_path = claude_dir.join("settings.json");
     let existing = if settings_path.exists() {
         let raw = std::fs::read_to_string(&settings_path)?;
         let backup = claude_dir.join("settings.json.aipulse.bak");
@@ -436,7 +478,7 @@ pub fn install_claude_code_hook() -> AppResult<String> {
         None
     };
 
-    let merged = merge_claude_statusline_json(existing.as_deref())?;
+    let merged = merge_claude_statusline_json(existing.as_deref(), &command)?;
     std::fs::write(&settings_path, merged)?;
     Ok(settings_path.to_string_lossy().to_string())
 }
@@ -541,10 +583,16 @@ mod tests {
     #[test]
     fn merges_claude_statusline_preserving_existing_keys() {
         let existing = r#"{"theme":"dark","permissions":{"allow":["Bash"]}}"#;
-        let merged = merge_claude_statusline_json(Some(existing)).expect("merge");
+        let merged =
+            merge_claude_statusline_json(Some(existing), "node \"C:/Users/demo/.claude/ai-pulse-statusline.mjs\"")
+                .expect("merge");
         let parsed: Value = serde_json::from_str(&merged).unwrap();
         assert_eq!(parsed["theme"], "dark");
         assert!(parsed["permissions"]["allow"].is_array());
         assert_eq!(parsed["statusLine"]["type"], "command");
+        assert!(parsed["statusLine"]["command"]
+            .as_str()
+            .unwrap()
+            .contains("ai-pulse-statusline.mjs"));
     }
 }
