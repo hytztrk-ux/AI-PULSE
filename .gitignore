@@ -5,6 +5,7 @@ src-tauri/target/
 *.db-wal
 *.db-shm
 *.log
+*.lnk
 .env
 .env.*
 .DS_Store

@@ -24,7 +24,16 @@ use crate::security::credentials::CredentialStore;
 pub fn run() {
     init_logging();
 
+    let data_dir = dirs::data_dir()
+        .unwrap_or_else(|| std::path::PathBuf::from("."))
+        .join("com.aipulse.desktop");
+    let db_path = data_dir.join("ai_pulse.db");
+    let db = Database::open(&db_path).expect("Failed to initialize SQLite database");
+    let credentials = CredentialStore::new();
+    let state = AppState::new(db, credentials, data_dir);
+
     tauri::Builder::default()
+        .manage(state)
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec!["--minimized"]),
@@ -33,19 +42,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             eprintln!("[AI Pulse] setup starting...");
-            let data_dir = app
-                .path()
-                .app_data_dir()
-                .expect("Failed to resolve app data directory");
-            let db_path = data_dir.join("ai_pulse.db");
-            let db = Database::open(&db_path).expect("Failed to initialize SQLite database");
-            eprintln!("[AI Pulse] database initialized at {}", db_path.display());
-
-            let credentials = CredentialStore::new();
-            let state = AppState::new(db, credentials, data_dir);
-
-            let initial_settings = state.settings.blocking_lock().clone();
-            app.manage(state);
+            let initial_settings = app.state::<AppState>().settings.blocking_lock().clone();
 
             tray::setup_tray(app.handle(), initial_settings.language)?;
             eprintln!("[AI Pulse] tray initialized");
