@@ -31,7 +31,11 @@ pub fn redact_secrets(input: &str) -> String {
 
     'outer: while !rest.is_empty() {
         // Check case-insensitive Bearer token
-        if rest.len() >= 7 && rest[..7].eq_ignore_ascii_case("bearer ") {
+        if rest
+            .as_bytes()
+            .get(..7)
+            .is_some_and(|b| b.eq_ignore_ascii_case(b"bearer "))
+        {
             output.push_str(&rest[..7]);
             let after = &rest[7..];
             let token_len = after
@@ -45,7 +49,11 @@ pub fn redact_secrets(input: &str) -> String {
         }
 
         // Check case-insensitive x-api-key:
-        if rest.len() >= 10 && rest[..10].eq_ignore_ascii_case("x-api-key:") {
+        if rest
+            .as_bytes()
+            .get(..10)
+            .is_some_and(|b| b.eq_ignore_ascii_case(b"x-api-key:"))
+        {
             output.push_str(&rest[..10]);
             let after = &rest[10..];
             let ws_len = after.len() - after.trim_start().len();
@@ -100,5 +108,15 @@ mod tests {
         assert!(!clean.contains("api03-abcdef123456"));
         assert!(!clean.contains("998877665544"));
         assert!(clean.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn handles_multibyte_turkish_utf8_without_panicking() {
+        let raw = "Terminal 'claude' CLI (/tui default) statusLine bekleniyor; Claude Desktop yalnızca yerel token yazar. Bearer secret_token_123 ve x-api-key: secret_key_456";
+        let clean = redact_secrets(raw);
+        assert!(clean.contains("yalnızca"));
+        assert!(!clean.contains("secret_token_123"));
+        assert!(!clean.contains("secret_key_456"));
+        assert_eq!(clean.matches("[REDACTED]").count(), 2);
     }
 }
