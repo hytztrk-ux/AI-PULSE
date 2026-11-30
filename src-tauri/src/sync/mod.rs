@@ -277,19 +277,105 @@ pub fn sync_all_background(app: AppHandle) {
     });
 }
 
+fn file_mtime_epoch(path: &std::path::Path) -> Option<u64> {
+    std::fs::metadata(path)
+        .ok()?
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs())
+}
+
+fn latest_dir_mtime_recursive(dir: &std::path::Path, depth: u8) -> Option<u64> {
+    if !dir.exists() {
+        return None;
+    }
+    let mut best = file_mtime_epoch(dir);
+    if depth == 0 {
+        return best;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return best;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_dir() {
+            if let Some(sub) = latest_dir_mtime_recursive(&p, depth - 1) {
+                best = Some(best.map_or(sub, |b| b.max(sub)));
+            }
+        } else if p.extension().and_then(|e| e.to_str()) == Some("jsonl") {
+            if let Some(m) = file_mtime_epoch(&p) {
+                best = Some(best.map_or(m, |b| b.max(m)));
+            }
+        }
+    }
+    best
+}
+
+fn snapshot_cli_mtimes() -> (Option<u64>, Option<u64>) {
+    let Some(home) = dirs::home_dir() else {
+        return (None, None);
+    };
+    let claude = file_mtime_epoch(&home.join(".claude").join("ai-pulse-status.json"));
+    let codex = latest_dir_mtime_recursive(&home.join(".codex").join("sessions"), 4);
+    (claude, codex)
+}
+
+async fn sync_cli_provider_accounts(app: &AppHandle, state: &AppState, provider_id: &str) {
+    if let Ok(accounts) = state.db.list_accounts() {
+        for acc in accounts {
+            if acc.is_enabled
+                && acc.provider_id == provider_id
+                && acc.auth_method == AuthMethod::CliLocal
+            {
+                let _ = state.sync.sync_account(Some(app), state, &acc.id, true).await;
+            }
+        }
+    }
+}
+
 pub fn start_background_scheduler(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(2)).await;
         let mut last_run = Instant::now();
-        loop {
-            tokio::time::sleep(Duration::from_secs(30)).await;
+        {
             let state = app.state::<AppState>();
             let interval_mins = { state.settings.lock().await.sync_interval_minutes };
-            if interval_mins == 0 {
-                continue;
+            if interval_mins > 0 {
+                let _ = state.sync.sync_all(Some(&app), &state, false).await;
+                last_run = Instant::now();
             }
-            if last_run.elapsed() >= Duration::from_secs((interval_mins as u64) * 60) {
+        }
+        let (mut last_claude_mtime, mut last_codex_mtime) = snapshot_cli_mtimes();
+
+        loop {
+            tokio::time::sleep(Duration::from_secs(15)).await;
+            let state = app.state::<AppState>();
+            let settings = { state.settings.lock().await.clone() };
+            let interval_mins = settings.sync_interval_minutes;
+
+            if interval_mins > 0
+                && last_run.elapsed() >= Duration::from_secs((interval_mins as u64) * 60)
+            {
                 last_run = Instant::now();
                 let _ = state.sync.sync_all(Some(&app), &state, false).await;
+                let (c, x) = snapshot_cli_mtimes();
+                last_claude_mtime = c;
+                last_codex_mtime = x;
+                continue;
+            }
+
+            if settings.cli_local_opt_in {
+                let (cur_claude, cur_codex) = snapshot_cli_mtimes();
+                if cur_claude.is_some() && cur_claude != last_claude_mtime {
+                    last_claude_mtime = cur_claude;
+                    sync_cli_provider_accounts(&app, &state, "claude_code").await;
+                }
+                if cur_codex.is_some() && cur_codex != last_codex_mtime {
+                    last_codex_mtime = cur_codex;
+                    sync_cli_provider_accounts(&app, &state, "openai_codex").await;
+                }
             }
         }
     });

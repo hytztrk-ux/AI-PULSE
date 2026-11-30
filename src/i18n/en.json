@@ -2,7 +2,7 @@
   "app": {
     "name": "AI Pulse",
     "subtitle": "Centralized AI Quota & Spend Monitor",
-    "phase_badge": "Phase 1 · Foundation"
+    "phase_badge": "v0.1.0 · Full Release"
   },
   "nav": {
     "overview": "Overview",

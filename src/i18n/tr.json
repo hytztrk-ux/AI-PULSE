@@ -2,7 +2,7 @@
   "app": {
     "name": "AI Pulse",
     "subtitle": "Merkezi Yapay Zekâ Kota ve Maliyet Takibi",
-    "phase_badge": "Faz 1 · Altyapı"
+    "phase_badge": "v0.1.0 · Tüm Fazlar"
   },
   "nav": {
     "overview": "Genel Bakış",

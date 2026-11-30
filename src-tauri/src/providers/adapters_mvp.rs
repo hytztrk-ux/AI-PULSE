@@ -890,6 +890,72 @@ impl ProviderAdapter for ClaudeCodeAdapter {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct GeminiSessionStats {
+    pub tokens: i64,
+    pub recent_24h_requests: i64,
+}
+
+// ---------- Gemini CLI Local Session Parser ----------
+pub fn parse_gemini_session_json(raw: &str, now_epoch: i64) -> GeminiSessionStats {
+    let clean = raw.trim_start_matches('\u{feff}').trim();
+    let Ok(val) = serde_json::from_str::<Value>(clean) else {
+        return GeminiSessionStats::default();
+    };
+    let mut stats = GeminiSessionStats::default();
+    let root_ts = val
+        .get("lastUpdated")
+        .and_then(|v| v.as_str())
+        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+        .map(|dt| dt.timestamp());
+
+    let Some(messages) = val.get("messages").and_then(|m| m.as_array()) else {
+        return stats;
+    };
+
+    for msg in messages {
+        if let Some(tok) = msg.get("tokens") {
+            let msg_tokens = tok
+                .get("total")
+                .and_then(|x| x.as_i64())
+                .unwrap_or_else(|| {
+                    tok.get("input").and_then(|x| x.as_i64()).unwrap_or(0)
+                        + tok.get("output").and_then(|x| x.as_i64()).unwrap_or(0)
+                        + tok.get("cached").and_then(|x| x.as_i64()).unwrap_or(0)
+                        + tok.get("thoughts").and_then(|x| x.as_i64()).unwrap_or(0)
+                });
+            stats.tokens += msg_tokens;
+        }
+
+        let is_model_turn = msg
+            .get("type")
+            .and_then(|x| x.as_str())
+            .map(|s| s.eq_ignore_ascii_case("gemini"))
+            .unwrap_or(false)
+            || msg
+                .get("role")
+                .and_then(|x| x.as_str())
+                .map(|s| s.eq_ignore_ascii_case("model"))
+                .unwrap_or(false);
+
+        if is_model_turn {
+            let msg_ts = msg
+                .get("timestamp")
+                .and_then(|v| v.as_str())
+                .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+                .map(|dt| dt.timestamp())
+                .or(root_ts);
+            if let Some(ts) = msg_ts {
+                if now_epoch.saturating_sub(ts) <= 86400 {
+                    stats.recent_24h_requests += 1;
+                }
+            }
+        }
+    }
+
+    stats
+}
+
 pub struct GoogleGeminiAdapter;
 #[async_trait]
 impl ProviderAdapter for GoogleGeminiAdapter {
@@ -908,8 +974,8 @@ impl ProviderAdapter for GoogleGeminiAdapter {
             regions: vec![],
             live_sync_ready: true,
             official_docs_url: "https://ai.google.dev/gemini-api/docs/rate-limits".into(),
-            capability_note_tr: "Gemini CLI günlük istek takibi veya Google AI Pro/Ultra manuel abonelik yönetimi.".into(),
-            capability_note_en: "Gemini CLI daily request tracking or manual Google AI Pro/Ultra subscription tracking.".into(),
+            capability_note_tr: "Gemini CLI oturum günlükleri (~/.gemini/tmp/*/chats/session-*.json) ile token/istek takibi veya Google AI Pro/Ultra manuel yönetimi.".into(),
+            capability_note_en: "Gemini CLI session logs (~/.gemini/tmp/*/chats/session-*.json) token/request tracking or manual Google AI Pro/Ultra tracking.".into(),
         }
     }
 
@@ -928,9 +994,79 @@ impl ProviderAdapter for GoogleGeminiAdapter {
         if !gemini_dir.exists() {
             return Err(AdapterError::Unavailable("~/.gemini directory not found".into()));
         }
-        Err(AdapterError::Unavailable(
-            "Gemini CLI does not expose live quota count locally; track manually or link AI Studio".into(),
-        ))
+
+        let now = Utc::now().timestamp();
+        let files = collect_recent_files(&gemini_dir.join("tmp"), "json", 20);
+        let mut total_tokens = 0i64;
+        let mut total_24h_reqs = 0i64;
+
+        for f in files {
+            let fname = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            let in_chats = f
+                .parent()
+                .and_then(|p| p.file_name())
+                .and_then(|n| n.to_str())
+                == Some("chats");
+            if !fname.starts_with("session-") && !in_chats {
+                continue;
+            }
+            if let Ok(raw) = std::fs::read_to_string(&f) {
+                let stats = parse_gemini_session_json(&raw, now);
+                total_tokens += stats.tokens;
+                total_24h_reqs += stats.recent_24h_requests;
+            }
+        }
+
+        let mut buckets = Vec::new();
+        if total_tokens > 0 {
+            buckets.push(UpsertQuotaInput {
+                account_id: None,
+                bucket_key: "gemini_cli_local_tokens".into(),
+                label: "Gemini CLI Yerel Token".into(),
+                category: QuotaCategory::SubscriptionQuota,
+                window_type: WindowType::Weekly,
+                model_id: None,
+                unit: QuotaUnit::Tokens,
+                limit_value: None,
+                used_value: Some(total_tokens as f64),
+                remaining_value: None,
+                remaining_percent: None,
+                reset_at: None,
+                data_status: DataStatus::Estimated,
+            });
+        }
+        if total_24h_reqs > 0 {
+            buckets.push(UpsertQuotaInput {
+                account_id: None,
+                bucket_key: "gemini_cli_24h_requests".into(),
+                label: "Gemini CLI 24s İstek".into(),
+                category: QuotaCategory::SubscriptionQuota,
+                window_type: WindowType::Daily,
+                model_id: None,
+                unit: QuotaUnit::Requests,
+                limit_value: None,
+                used_value: Some(total_24h_reqs as f64),
+                remaining_value: None,
+                remaining_percent: None,
+                reset_at: None,
+                data_status: DataStatus::Estimated,
+            });
+        }
+
+        if buckets.is_empty() {
+            return Err(AdapterError::Unavailable(
+                "No Gemini CLI session logs (~/.gemini/tmp/*/chats/session-*.json) found yet. Track manually or link Google AI Studio.".into(),
+            ));
+        }
+
+        Ok(AdapterSyncOutput {
+            connection_status: "connected".into(),
+            data_status: DataStatus::Estimated,
+            buckets,
+            spend_records: vec![],
+            http_status: None,
+            message: None,
+        })
     }
 }
 
@@ -1162,5 +1298,14 @@ mod tests {
         assert_eq!(parsed_payload.five_hr_reset, Some(1764200000));
         assert_eq!(parsed_payload.weekly_rem, Some(88.0));
         assert_eq!(parsed_payload.weekly_reset, Some(1764700000));
+    }
+
+    #[test]
+    fn parses_gemini_cli_session_json() {
+        let now = 1_764_300_000i64;
+        let session = "\u{feff}{\"lastUpdated\":\"2025-11-28T03:00:00Z\",\"messages\":[{\"type\":\"user\",\"content\":\"hi\"},{\"type\":\"gemini\",\"timestamp\":\"2025-11-28T03:19:00Z\",\"tokens\":{\"input\":100,\"output\":50,\"cached\":25,\"thoughts\":10,\"total\":185}},{\"role\":\"model\",\"tokens\":{\"input\":40,\"output\":20,\"cached\":0,\"thoughts\":0}}]}";
+        let stats = parse_gemini_session_json(session, now);
+        assert_eq!(stats.tokens, 245);
+        assert_eq!(stats.recent_24h_requests, 2);
     }
 }

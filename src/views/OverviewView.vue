@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Plus, AlertTriangle, ShieldCheck, ExternalLink, Sparkles } from "lucide-vue-next";
+import { RefreshCw, AlertTriangle, ShieldCheck, ExternalLink, Sparkles } from "lucide-vue-next";
 import { useAppStore } from "@/stores/appStore";
 import { ipc } from "@/services/ipc";
 import ProviderIcon from "@/components/common/ProviderIcon.vue";
@@ -67,6 +67,21 @@ function accountEffectiveDataStatus(acc: (typeof store.accounts)[number]) {
   if (acc.connection_status === "manual_only") return "manual" as const;
   if (acc.connection_status === "disconnected") return "disconnected" as const;
   return "unavailable" as const;
+}
+
+function formatLastSynced(ts: number | null): string {
+  if (!ts) return "";
+  const isTr = store.settings.language === "tr";
+  const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+  if (diff < 60) return isTr ? "az önce" : "just now";
+  if (diff < 3600) {
+    const mins = Math.floor(diff / 60);
+    return isTr ? `${mins} dk önce` : `${mins}m ago`;
+  }
+  const hrs = Math.floor(diff / 3600);
+  if (hrs < 24) return isTr ? `${hrs} sa önce` : `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return isTr ? `${days} gün önce` : `${days}d ago`;
 }
 </script>
 
@@ -176,6 +191,20 @@ function accountEffectiveDataStatus(acc: (typeof store.accounts)[number]) {
             </span>
           </div>
           <div class="flex items-center gap-1.5">
+            <span
+              v-if="acc.last_sync_at"
+              class="text-[10px] font-mono text-[var(--text-muted)]"
+            >
+              {{ formatLastSynced(acc.last_sync_at) }}
+            </span>
+            <button
+              class="rounded border border-[var(--border-subtle)] p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] disabled:opacity-40"
+              :disabled="store.syncing"
+              :title="store.settings.language === 'tr' ? 'Hesabı Şimdi Senkronize Et' : 'Sync Account Now'"
+              @click="store.triggerSyncAccount(acc.id)"
+            >
+              <RefreshCw class="h-3 w-3" :class="{ 'animate-spin': store.syncing }" />
+            </button>
             <button
               class="rounded border border-[var(--border-subtle)] p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
               :title="store.settings.language === 'tr' ? 'Resmî Kullanım Sayfasını Aç' : 'Open Official Usage Portal'"
@@ -191,11 +220,19 @@ function accountEffectiveDataStatus(acc: (typeof store.accounts)[number]) {
           <QuotaBar v-for="b in bucketsForAccount(acc.id)" :key="b.id" :bucket="b" />
         </div>
         <div v-else class="mt-2.5 text-[11px] text-[var(--text-muted)]">
-          {{
-            store.settings.language === "tr"
-              ? "Bu hesap için henüz otomatik kota verisi alınamadı. Kullanım Limitleri sekmesinden manuel kota ekleyebilir veya üstten Senkronize Et'e tıklayabilirsiniz."
-              : "No quota data retrieved yet. Add a manual quota in Usage Limits or click Sync All above."
-          }}
+          <div>
+            {{
+              store.settings.language === "tr"
+                ? "Bu hesap için henüz otomatik kota verisi alınamadı. Kullanım Limitleri sekmesinden manuel kota ekleyebilir veya üstten Senkronize Et'e tıklayabilirsiniz."
+                : "No quota data retrieved yet. Add a manual quota in Usage Limits or click Sync All above."
+            }}
+          </div>
+          <div
+            v-if="acc.last_error_code"
+            class="mt-1 font-mono text-[10px] text-[var(--text-muted)]/80"
+          >
+            {{ acc.last_error_code }}
+          </div>
         </div>
       </div>
 
