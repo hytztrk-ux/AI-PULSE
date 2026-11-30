@@ -242,13 +242,29 @@ pub fn list_quick_presets() -> Vec<QuickPreset> {
         QuickPreset {
             id: "claude_max".into(),
             provider_id: "anthropic_claude".into(),
-            title: "Claude Max".into(),
-            subtitle_tr: "Yüksek kota 5 saatlik + haftalık pencere".into(),
-            subtitle_en: "High-tier 5-hour + weekly quota".into(),
+            title: "Claude Max (5x · $100)".into(),
+            subtitle_tr: "5x yüksek kota · 5 saatlik + haftalık pencere ($100/ay)".into(),
+            subtitle_en: "5x higher usage · 5-hour + weekly quota ($100/mo)".into(),
             account_mode: AccountMode::Subscription,
             auth_options: vec![AuthMethod::Manual, AuthMethod::Oauth],
-            plan_name: "Claude Max".into(),
+            plan_name: "Claude Max 5x".into(),
             price_amount: 100.0,
+            currency: "USD".into(),
+            billing_cycle: "monthly".into(),
+            default_window: WindowType::FiveHour,
+            default_unit: QuotaUnit::Percent,
+            default_limit: 100.0,
+        },
+        QuickPreset {
+            id: "claude_max_20x".into(),
+            provider_id: "anthropic_claude".into(),
+            title: "Claude Max (20x · $200)".into(),
+            subtitle_tr: "20x maksimum kota · 5 saatlik + haftalık pencere ($200/ay)".into(),
+            subtitle_en: "20x max usage · 5-hour + weekly quota ($200/mo)".into(),
+            account_mode: AccountMode::Subscription,
+            auth_options: vec![AuthMethod::Manual, AuthMethod::Oauth],
+            plan_name: "Claude Max 20x".into(),
+            price_amount: 200.0,
             currency: "USD".into(),
             billing_cycle: "monthly".into(),
             default_window: WindowType::FiveHour,
@@ -630,5 +646,14 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("ai-pulse-statusline.mjs"));
+    }
+
+    #[test]
+    fn presets_include_claude_max_100_and_200() {
+        let presets = list_quick_presets();
+        let max_5x = presets.iter().find(|p| p.id == "claude_max").expect("claude_max missing");
+        let max_20x = presets.iter().find(|p| p.id == "claude_max_20x").expect("claude_max_20x missing");
+        assert_eq!(max_5x.price_amount, 100.0);
+        assert_eq!(max_20x.price_amount, 200.0);
     }
 }
