@@ -57,7 +57,7 @@
     "monthly_subs": "Aylık Abonelik Toplamı",
     "api_balances": "API Kredi Bakiyeleri",
     "no_accounts_title": "Henüz bağlı hesap yok",
-    "no_accounts_desc": "17 desteklenen platformdan bir hesap ekleyin. API anahtarları yalnızca Windows Credential Manager'da saklanır; abonelikler ve kotalar asla sahte veriyle doldurulmaz.",
+    "no_accounts_desc": "18 desteklenen platformdan bir hesap ekleyin. API anahtarları yalnızca Windows Credential Manager'da saklanır; abonelikler ve kotalar asla sahte veriyle doldurulmaz.",
     "honest_note": "Farklı birimlere sahip kotalar (token, mesaj, kredi) yanıltıcı tek bir genel yüzdede toplanmaz."
   },
   "accounts": {

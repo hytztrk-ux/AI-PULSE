@@ -234,6 +234,16 @@ function formatLastSynced(ts: number | null): string {
             {{ acc.last_error_code }}
           </div>
         </div>
+        <p
+          v-if="acc.provider_id === 'claude_code' && !bucketsForAccount(acc.id).some((b) => b.remaining_percent !== null)"
+          class="mt-2 text-[10px] text-[var(--text-muted)]"
+        >
+          {{
+            store.settings.language === "tr"
+              ? "Kalan 5 saatlik / haftalık % yalnızca terminal 'claude' CLI (/tui default) statusLine köprüsünden gelir; Claude Desktop yalnızca yerel harcanan token kaydeder."
+              : "Remaining 5h / weekly % is only emitted by terminal 'claude' CLI (/tui default) statusLine; Claude Desktop logs local token counts only."
+          }}
+        </p>
       </div>
 
       <p class="text-[11px] text-[var(--text-muted)]">

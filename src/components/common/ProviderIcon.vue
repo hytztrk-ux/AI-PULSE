@@ -120,6 +120,13 @@ defineProps<{
       <rect x="6.5" y="6.5" width="11" height="11" rx="1" />
     </template>
 
+    <!-- Google Antigravity: floating orbit ring + core -->
+    <template v-else-if="providerId === 'google_antigravity'">
+      <path d="M12 4l6.5 13.5H5.5L12 4z" />
+      <path d="M4.5 14.5c2.5 2 12.5 2 15 0" />
+      <circle cx="12" cy="11.5" r="1.5" />
+    </template>
+
     <!-- Fallback -->
     <template v-else>
       <circle cx="12" cy="12" r="7" />

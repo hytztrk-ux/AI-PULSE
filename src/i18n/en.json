@@ -57,7 +57,7 @@
     "monthly_subs": "Monthly Subscriptions",
     "api_balances": "API Credit Balances",
     "no_accounts_title": "No accounts connected yet",
-    "no_accounts_desc": "Connect an account from the 17 supported platforms. API keys are stored exclusively in Windows Credential Manager; no fake quota data is ever generated.",
+    "no_accounts_desc": "Connect an account from the 18 supported platforms. API keys are stored exclusively in Windows Credential Manager; no fake quota data is ever generated.",
     "honest_note": "Quotas with incompatible units (tokens, messages, credits) are never summed into a misleading global percentage."
   },
   "accounts": {

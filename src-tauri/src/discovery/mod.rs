@@ -99,19 +99,38 @@ pub fn scan_local_environment(existing_accounts: &[Account]) -> Vec<DiscoveredIt
 
         let gemini_dir = home.join(".gemini");
         if gemini_dir.exists() {
-            items.push(DiscoveredItem {
-                id: "cli:google_gemini".into(),
-                provider_id: "google_gemini".into(),
-                display_name: "Google Gemini (CLI)".into(),
-                source_kind: "cli_installed".into(),
-                source_detail: "~/.gemini".into(),
-                recommended_mode: AccountMode::Subscription,
-                recommended_auth: AuthMethod::CliLocal,
-                auth_options: vec![AuthMethod::CliLocal, AuthMethod::Manual],
-                env_var_name: None,
-                already_added: has_provider("google_gemini"),
-                can_auto_install_hook: false,
-            });
+            if gemini_dir.join("tmp").exists() || gemini_dir.join("settings.json").exists() {
+                items.push(DiscoveredItem {
+                    id: "cli:google_gemini".into(),
+                    provider_id: "google_gemini".into(),
+                    display_name: "Google Gemini (CLI)".into(),
+                    source_kind: "cli_installed".into(),
+                    source_detail: "~/.gemini".into(),
+                    recommended_mode: AccountMode::Subscription,
+                    recommended_auth: AuthMethod::CliLocal,
+                    auth_options: vec![AuthMethod::CliLocal, AuthMethod::Manual],
+                    env_var_name: None,
+                    already_added: has_provider("google_gemini"),
+                    can_auto_install_hook: false,
+                });
+            }
+            if gemini_dir.join("antigravity").exists()
+                || gemini_dir.join("antigravity-cli").exists()
+            {
+                items.push(DiscoveredItem {
+                    id: "ide:google_antigravity".into(),
+                    provider_id: "google_antigravity".into(),
+                    display_name: "Google Antigravity".into(),
+                    source_kind: "ide_installed".into(),
+                    source_detail: "~/.gemini/antigravity".into(),
+                    recommended_mode: AccountMode::Subscription,
+                    recommended_auth: AuthMethod::Manual,
+                    auth_options: vec![AuthMethod::Manual],
+                    env_var_name: None,
+                    already_added: has_provider("google_antigravity"),
+                    can_auto_install_hook: false,
+                });
+            }
         }
     }
 
@@ -317,6 +336,22 @@ pub fn list_quick_presets() -> Vec<QuickPreset> {
             default_limit: 100.0,
         },
         QuickPreset {
+            id: "google_antigravity".into(),
+            provider_id: "google_antigravity".into(),
+            title: "Google Antigravity".into(),
+            subtitle_tr: "Antigravity IDE / CLI aboneliği ve manuel kota takibi ($19.99/ay)".into(),
+            subtitle_en: "Antigravity IDE / CLI subscription & manual quota tracking ($19.99/mo)".into(),
+            account_mode: AccountMode::Subscription,
+            auth_options: vec![AuthMethod::Manual],
+            plan_name: "Google AI Pro / Antigravity".into(),
+            price_amount: 19.99,
+            currency: "USD".into(),
+            billing_cycle: "monthly".into(),
+            default_window: WindowType::FiveHour,
+            default_unit: QuotaUnit::Percent,
+            default_limit: 100.0,
+        },
+        QuickPreset {
             id: "glm_coding_pro".into(),
             provider_id: "zhipu_glm".into(),
             title: "GLM Coding Plan".into(),
@@ -483,7 +518,7 @@ pub fn install_claude_code_hook() -> AppResult<String> {
     Ok(settings_path.to_string_lossy().to_string())
 }
 
-/// Hardcoded allowlist of official usage/billing URLs for all 17 platforms.
+/// Hardcoded allowlist of official usage/billing URLs for all 18 platforms.
 pub fn official_portal_url(provider_id: &str) -> Option<&'static str> {
     match provider_id {
         "openai_chatgpt" => Some("https://chatgpt.com/#settings/Subscription"),
@@ -491,6 +526,7 @@ pub fn official_portal_url(provider_id: &str) -> Option<&'static str> {
         "anthropic_claude" | "claude_code" => Some("https://claude.ai/settings/usage"),
         "google_gemini" => Some("https://gemini.google.com/app"),
         "google_ai_studio" => Some("https://aistudio.google.com/app/plan_information"),
+        "google_antigravity" => Some("https://antigravity.google"),
         "zhipu_glm" => Some("https://z.ai/manage-apikey/rate-limits"),
         "deepseek" => Some("https://platform.deepseek.com/usage"),
         "qwen_dashscope" => Some("https://bailian.console.aliyun.com/"),
@@ -568,12 +604,12 @@ mod tests {
     }
 
     #[test]
-    fn allowlist_covers_all_17_providers() {
+    fn allowlist_covers_all_18_providers() {
         for pid in [
             "openai_chatgpt", "openai_codex", "anthropic_claude", "claude_code",
-            "google_gemini", "google_ai_studio", "zhipu_glm", "deepseek",
-            "qwen_dashscope", "kimi_moonshot", "github_copilot", "cursor",
-            "windsurf", "openrouter", "xai_grok", "mistral_ai", "perplexity",
+            "google_gemini", "google_ai_studio", "google_antigravity", "zhipu_glm",
+            "deepseek", "qwen_dashscope", "kimi_moonshot", "github_copilot",
+            "cursor", "windsurf", "openrouter", "xai_grok", "mistral_ai", "perplexity",
         ] {
             let url = official_portal_url(pid).expect("portal URL missing");
             assert!(url.starts_with("https://"));

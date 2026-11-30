@@ -6,8 +6,8 @@ use super::adapters_extended::{
     OpenRouterAdapter, PerplexityAdapter, QwenDashScopeAdapter, WindsurfAdapter, XaiGrokAdapter,
 };
 use super::adapters_mvp::{
-    AnthropicClaudeAdapter, ClaudeCodeAdapter, GoogleAiStudioAdapter, GoogleGeminiAdapter,
-    OpenAiChatGptAdapter, OpenAiCodexAdapter, ZhipuGlmAdapter,
+    AnthropicClaudeAdapter, ClaudeCodeAdapter, GoogleAiStudioAdapter, GoogleAntigravityAdapter,
+    GoogleGeminiAdapter, OpenAiChatGptAdapter, OpenAiCodexAdapter, ZhipuGlmAdapter,
 };
 use super::{ProviderAdapter, ProviderMetadata};
 
@@ -30,6 +30,7 @@ impl ProviderRegistry {
             Arc::new(ClaudeCodeAdapter),
             Arc::new(GoogleGeminiAdapter),
             Arc::new(GoogleAiStudioAdapter),
+            Arc::new(GoogleAntigravityAdapter),
             Arc::new(ZhipuGlmAdapter),
             Arc::new(DeepSeekAdapter),
             Arc::new(QwenDashScopeAdapter),
@@ -68,10 +69,10 @@ mod tests {
     use super::ProviderRegistry;
 
     #[test]
-    fn registry_contains_all_17_required_providers() {
+    fn registry_contains_all_18_required_providers() {
         let reg = ProviderRegistry::with_defaults();
         let list = reg.list_metadata();
-        assert_eq!(list.len(), 17);
+        assert_eq!(list.len(), 18);
         for required in [
             "openai_chatgpt",
             "openai_codex",
@@ -79,6 +80,7 @@ mod tests {
             "claude_code",
             "google_gemini",
             "google_ai_studio",
+            "google_antigravity",
             "zhipu_glm",
             "deepseek",
             "qwen_dashscope",

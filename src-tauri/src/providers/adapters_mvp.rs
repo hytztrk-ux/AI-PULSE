@@ -417,20 +417,46 @@ pub fn parse_claude_statusline_json(raw: &str) -> Vec<UpsertQuotaInput> {
     out
 }
 
-pub fn parse_claude_jsonl_usage(content: &str) -> i64 {
-    let mut total = 0i64;
+#[derive(Debug, Clone, Default)]
+pub struct ClaudeJsonlStats {
+    pub last_5h_tokens: i64,
+    pub last_7d_tokens: i64,
+    pub total_tokens: i64,
+}
+
+pub fn parse_claude_jsonl_windowed(content: &str, now_epoch: i64) -> ClaudeJsonlStats {
+    let mut stats = ClaudeJsonlStats::default();
     for line in content.lines() {
         let Ok(v) = serde_json::from_str::<Value>(line) else {
             continue;
         };
         if let Some(u) = v.get("message").and_then(|m| m.get("usage")).or_else(|| v.get("usage")) {
-            total += u.get("input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
-            total += u.get("output_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
-            total += u.get("cache_creation_input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
-            total += u.get("cache_read_input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
+            let line_tokens = u.get("input_tokens").and_then(|x| x.as_i64()).unwrap_or(0)
+                + u.get("output_tokens").and_then(|x| x.as_i64()).unwrap_or(0)
+                + u.get("cache_creation_input_tokens").and_then(|x| x.as_i64()).unwrap_or(0)
+                + u.get("cache_read_input_tokens").and_then(|x| x.as_i64()).unwrap_or(0);
+            stats.total_tokens += line_tokens;
+            if let Some(ts) = v
+                .get("timestamp")
+                .and_then(|t| t.as_str())
+                .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+                .map(|dt| dt.timestamp())
+            {
+                let age = now_epoch.saturating_sub(ts);
+                if age <= 5 * 3600 {
+                    stats.last_5h_tokens += line_tokens;
+                }
+                if age <= 7 * 86400 {
+                    stats.last_7d_tokens += line_tokens;
+                }
+            }
         }
     }
-    total
+    stats
+}
+
+pub fn parse_claude_jsonl_usage(content: &str) -> i64 {
+    parse_claude_jsonl_windowed(content, Utc::now().timestamp()).total_tokens
 }
 
 #[derive(Debug, Clone, Default)]
@@ -845,24 +871,48 @@ impl ProviderAdapter for ClaudeCodeAdapter {
                     }
                 }
 
-                let jsonl_files = collect_recent_files(&claude_dir.join("projects"), "jsonl", 20);
+                let now = Utc::now().timestamp();
+                let jsonl_files = collect_recent_files(&claude_dir.join("projects"), "jsonl", 30);
+                let mut tokens_5h = 0i64;
+                let mut tokens_7d = 0i64;
                 let mut total_tokens = 0i64;
                 for f in jsonl_files {
                     if let Ok(txt) = std::fs::read_to_string(&f) {
-                        total_tokens += parse_claude_jsonl_usage(&txt);
+                        let st = parse_claude_jsonl_windowed(&txt, now);
+                        tokens_5h += st.last_5h_tokens;
+                        tokens_7d += st.last_7d_tokens;
+                        total_tokens += st.total_tokens;
                     }
                 }
-                if total_tokens > 0 {
+                if tokens_5h > 0 {
+                    buckets.push(UpsertQuotaInput {
+                        account_id: None,
+                        bucket_key: "claude_code_5h_tokens".into(),
+                        label: "Claude Code Son 5s Token".into(),
+                        category: QuotaCategory::SubscriptionQuota,
+                        window_type: WindowType::FiveHour,
+                        model_id: None,
+                        unit: QuotaUnit::Tokens,
+                        limit_value: None,
+                        used_value: Some(tokens_5h as f64),
+                        remaining_value: None,
+                        remaining_percent: None,
+                        reset_at: None,
+                        data_status: DataStatus::Estimated,
+                    });
+                }
+                let weekly_val = if tokens_7d > 0 { tokens_7d } else { total_tokens };
+                if weekly_val > 0 {
                     buckets.push(UpsertQuotaInput {
                         account_id: None,
                         bucket_key: "claude_code_local_tokens".into(),
-                        label: "Claude Code Yerel Token".into(),
+                        label: "Claude Code Haftalık Token".into(),
                         category: QuotaCategory::SubscriptionQuota,
                         window_type: WindowType::Weekly,
                         model_id: None,
                         unit: QuotaUnit::Tokens,
                         limit_value: None,
-                        used_value: Some(total_tokens as f64),
+                        used_value: Some(weekly_val as f64),
                         remaining_value: None,
                         remaining_percent: None,
                         reset_at: None,
@@ -876,13 +926,19 @@ impl ProviderAdapter for ClaudeCodeAdapter {
                     ));
                 }
 
+                let hint = if status_level != DataStatus::Verified {
+                    Some("Terminal 'claude' CLI (/tui default) statusLine bekleniyor; Claude Desktop yalnızca yerel token yazar.".into())
+                } else {
+                    None
+                };
+
                 Ok(AdapterSyncOutput {
                     connection_status: "connected".into(),
                     data_status: status_level,
                     buckets,
                     spend_records: vec![],
                     http_status: None,
-                    message: None,
+                    message: hint,
                 })
             }
             _ => Err(AdapterError::Unavailable("Unsupported auth method".into())),
@@ -1156,6 +1212,39 @@ impl ProviderAdapter for GoogleAiStudioAdapter {
     }
 }
 
+pub struct GoogleAntigravityAdapter;
+#[async_trait]
+impl ProviderAdapter for GoogleAntigravityAdapter {
+    fn metadata(&self) -> ProviderMetadata {
+        ProviderMetadata {
+            id: "google_antigravity".into(),
+            display_name: "Google Antigravity".into(),
+            short_name: "Antigravity".into(),
+            category_label: "Agent IDE & CLI".into(),
+            supported_modes: vec![AccountMode::Subscription, AccountMode::Hybrid],
+            supported_auth: vec![AuthMethod::Manual],
+            supported_windows: vec![
+                WindowType::FiveHour,
+                WindowType::Daily,
+                WindowType::Weekly,
+                WindowType::Monthly,
+            ],
+            supported_categories: vec![QuotaCategory::SubscriptionQuota],
+            supported_units: vec![QuotaUnit::Percent, QuotaUnit::Requests, QuotaUnit::Credits],
+            integration_tier: IntegrationTier::ManualOnly,
+            regions: vec![],
+            live_sync_ready: true,
+            official_docs_url: "https://antigravity.google/docs/getting-started".into(),
+            capability_note_tr: "Google Antigravity resmi kalan kota API'si sunmaz; manuel abonelik/kota takibi ve resmi portal bağlantısı ile izlenir.".into(),
+            capability_note_en: "Google Antigravity does not expose a public quota API; tracked honestly via manual subscription/quota entries and official portal.".into(),
+        }
+    }
+
+    async fn sync(&self, _ctx: &AdapterSyncContext) -> Result<AdapterSyncOutput, AdapterError> {
+        Ok(manual_passthrough(None))
+    }
+}
+
 pub struct ZhipuGlmAdapter;
 #[async_trait]
 impl ProviderAdapter for ZhipuGlmAdapter {
@@ -1307,5 +1396,21 @@ mod tests {
         let stats = parse_gemini_session_json(session, now);
         assert_eq!(stats.tokens, 245);
         assert_eq!(stats.recent_24h_requests, 2);
+    }
+
+    #[test]
+    fn parses_claude_jsonl_5h_and_7d_windows() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-30T10:00:00Z")
+            .unwrap()
+            .timestamp();
+        let jsonl = concat!(
+            "{\"timestamp\":\"2026-11-30T08:00:00Z\",\"message\":{\"usage\":{\"input_tokens\":100,\"output_tokens\":50,\"cache_read_input_tokens\":50}}}\n",
+            "{\"timestamp\":\"2026-11-27T10:00:00Z\",\"message\":{\"usage\":{\"input_tokens\":300,\"output_tokens\":100}}}\n",
+            "{\"timestamp\":\"2026-11-10T10:00:00Z\",\"message\":{\"usage\":{\"input_tokens\":900,\"output_tokens\":100}}}"
+        );
+        let stats = parse_claude_jsonl_windowed(jsonl, now);
+        assert_eq!(stats.last_5h_tokens, 200);
+        assert_eq!(stats.last_7d_tokens, 600);
+        assert_eq!(stats.total_tokens, 1600);
     }
 }
