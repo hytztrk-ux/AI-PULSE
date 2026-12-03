@@ -1,3 +1,4 @@
+
 <div align="center">
 
 ```text
@@ -6,9 +7,9 @@
    ╰─────────────────────────────────────────────────────────╯
 ```
 
-# AI PULSE
+# AI Pulse
 
-**Centralized, monochrome Windows desktop monitor for AI subscriptions, rolling quotas, API credit balances, and CLI usage.**
+A small, monochrome Windows desktop widget that shows your AI subscription limits, rolling quotas, API credit balances and CLI usage in one place.
 
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-09090B?style=flat-square&logo=windows&logoColor=white)](#)
 [![Framework](https://img.shields.io/badge/Tauri-2.x-111113?style=flat-square&logo=tauri&logoColor=white)](#)
@@ -19,72 +20,58 @@
 
 <p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
-*Built for builders who juggle ChatGPT, Claude, Claude Code, Codex, Gemini, GLM, Cursor, Windsurf, OpenRouter, and API keys without opening 10 browser tabs.*
-
 </div>
 
----
+If you pay for ChatGPT, Claude, Gemini or Cursor and also keep API keys for OpenRouter or DeepSeek, finding out how much of each you have left usually means opening a tab per provider. AI Pulse puts those numbers in one window: 5-hour rolling windows, daily, weekly and monthly limits, per-model caps, API credit balances and what your subscriptions cost per month.
 
-## Why AI Pulse?
+Subscription quotas (messages, percentages, requests) and pay-as-you-go balances are shown separately. They use different units, so the app never adds them up into a single percentage.
 
-- **One Monochrome Command Center:** Track 5-hour rolling windows, daily/weekly/monthly limits, model-specific caps, API credit balances, and total monthly AI subscription costs in a clean Nothing OS / Linear / Raycast-inspired UI.
-- **Zero Misleading Aggregation:** Subscription quotas (messages, percentages, requests) and pay-as-you-go API balances are **strictly separated** — incompatible units are never summed into fake global percentages.
-- **Honest Data Provenance:** Every metric is explicitly labeled as `Verified`, `Estimated`, `Manual`, `Unavailable`, or `Disconnected`. No fabricated data, no cookie scraping, no CAPTCHA/MFA bypasses.
-- **100% Local & Private:** Secrets live exclusively in **Windows Credential Manager** + **Windows DPAPI**, scrubbed with `zeroize` in memory and redacted from all logs/errors. Zero telemetry. Zero cloud backend.
+Each number carries a label that says where it came from: `Verified`, `Estimated`, `Manual`, `Unavailable` or `Disconnected`. The app does not invent values, scrape browser cookies, or get around CAPTCHA or two-factor prompts.
 
----
+Everything stays on your machine. Keys are stored in Windows Credential Manager and DPAPI, wiped from memory with `zeroize` after use, and removed from logs and error messages. There is no telemetry and no cloud backend.
 
-## Non-Intrusive Desktop Widget
+## The widget
 
-Designed to stay out of your way while coding or browsing:
+By default the widget is a pill about 32 px tall with a mark, a percentage and a thin status bar for each provider. It is meant to sit on screen while you work.
 
-| Mode / Feature | Behavior |
+| Option | What it does |
 | :--- | :--- |
-| **Pill Mode (Default)** | ~32px horizontal capsule with monochrome provider marks, `tabular-nums` percentages, and 2px semantic status bars |
-| **Compact & Expanded** | Switch anytime from the native right-click context menu |
-| **Pin Position (Lock)** | Lock widget coordinates so accidental drags never move it |
-| **Always on Top** | Toggle pinning above active windows via settings, tray, or right-click |
-| **Click-Through (Ghost Mode)** | Mouse clicks pass straight through the widget to windows underneath (`Ctrl+Shift+P` to toggle instantly) |
-| **Zero Focus Steal** | Uses Win32 `WS_EX_NOACTIVATE \| WS_EX_TOOLWINDOW` — hidden from Taskbar & `Alt+Tab` |
-| **Multi-Monitor & DPI Snap** | Clamps safely within active monitor work areas and restores across display changes |
+| Pill, compact or expanded | Pill is the default; switch from the right-click menu |
+| Lock position | Stops accidental drags from moving it |
+| Always on top | Toggle from settings, the tray icon or the right-click menu |
+| Click-through | Clicks pass through to the window underneath; `Ctrl+Shift+P` toggles it |
+| No focus stealing | Uses Win32 `WS_EX_NOACTIVATE \| WS_EX_TOOLWINDOW`, so it stays out of the taskbar and `Alt+Tab` |
+| Multiple monitors | Stays inside the current monitor's work area and comes back after display changes |
 
----
+## Adding accounts
 
-## 1-Click Onboarding (`Auto-Scan` · `CLI` · `OAuth2` · `Presets`)
+1. Scan the PC. A read-only scan finds installed CLIs and IDEs (`~/.claude`, `~/.codex`, `~/.gemini`, Cursor, Windsurf, GitHub CLI) and API keys in the usual environment variables. Keys are masked in Rust and never reach the JavaScript side.
+2. Connect through the CLI or OAuth2. For Claude Code, the app can add a `statusLine` hook to `~/.claude/settings.json`; it keeps your existing settings and writes a `.bak` copy first. OAuth2 is used where the provider supports it.
+3. Pick a subscription preset. ChatGPT Plus/Pro, Claude Pro/Max, Gemini AI Pro, GLM Coding Plan, Copilot Pro, Cursor Pro, Windsurf Pro and Perplexity Pro can be added in one click, each with a link to the provider's own usage page.
 
-Adding accounts requires minimal friction:
+## Supported providers (17)
 
-1. **Auto-Scan PC (1-Click):** Read-only scan detects installed CLIs/IDEs (`~/.claude`, `~/.codex`, `~/.gemini`, Cursor, Windsurf, GitHub CLI) and standard environment API keys (masked safely in Rust — raw keys never enter JavaScript).
-2. **CLI or OAuth2 Choice:** Pick **Connect via CLI** (with a **1-click `~/.claude/settings.json` `statusLine` hook installer** that preserves existing config and writes a `.bak` backup) or **Connect via OAuth2** where supported.
-3. **Quick Subscription Presets + Official Portal Launcher:** Add ChatGPT Plus/Pro, Claude Pro/Max, Gemini AI Pro, GLM Coding Plan, Copilot Pro, Cursor Pro, Windsurf Pro, or Perplexity Pro in one click, with direct links to official usage pages.
-
----
-
-## Supported Platforms (17 Providers)
-
-| Platform | Primary Integration | Data Provenance |
+| Provider | How the data is read | Data source label |
 | :--- | :--- | :--- |
-| **OpenAI ChatGPT** | Organization Costs & Usage Admin API / Manual | `Verified` (Org) · `Manual` (Plus/Pro) |
-| **OpenAI Codex** | Opt-in `~/.codex/sessions` CLI Logs / Admin API | `Estimated` (CLI) · `Verified` (Admin) |
-| **Anthropic Claude** | Analytics Cost & Usage Admin API / OAuth2 / Manual | `Verified` (Org) · `Manual` (Pro/Max) |
-| **Claude Code** | 1-Click `statusLine` Hook + Opt-in `~/.claude` Logs | `Verified` (Hook) · `Estimated` (Logs) |
-| **Google Gemini** | Opt-in `~/.gemini` CLI / Manual AI Pro & Ultra | `Manual` / `Unavailable` |
-| **Google AI Studio** | Cloud Monitoring API (`OAuth2` + GCP Project) / Key Check | `Verified` (GCP) · `Unavailable` (Free) |
-| **Zhipu AI GLM** | Z.ai & BigModel `/api/monitor/usage/quota/limit` | `Verified` |
-| **DeepSeek** | `GET https://api.deepseek.com/user/balance` | `Verified` |
-| **Qwen (DashScope)** | Regional Key Check / Manual Coding Plan | `Manual` / `Unavailable` |
-| **Kimi (Moonshot)** | `GET /v1/users/me/balance` (Global & CN) | `Verified` |
-| **GitHub Copilot** | Org AI Credits & Billing REST API / Manual Pro | `Verified` (Org) · `Manual` (Personal) |
-| **Cursor** | Team Spend Admin API (`POST /teams/spend`) / Manual | `Verified` (Team) · `Manual` (Pro) |
-| **Windsurf** | Team Credit Balance Service Key / Manual | `Verified` (Team) · `Manual` (Pro) |
-| **OpenRouter** | `GET /api/v1/key` & `GET /api/v1/credits` | `Verified` |
-| **xAI Grok** | Management Billing Info API / Manual SuperGrok | `Verified` (Team) · `Manual` (Consumer) |
-| **Mistral AI** | Enterprise Admin Usage API / Manual | `Verified` (Enterprise) · `Manual` |
-| **Perplexity** | Org Usage Analytics API / Manual Pro | `Verified` (Org) · `Manual` (Pro) |
+| OpenAI ChatGPT | Organization Costs & Usage Admin API / manual | `Verified` (org) · `Manual` (Plus/Pro) |
+| OpenAI Codex | Opt-in `~/.codex/sessions` CLI logs / Admin API | `Estimated` (CLI) · `Verified` (Admin) |
+| Anthropic Claude | Analytics Cost & Usage Admin API / OAuth2 / manual | `Verified` (org) · `Manual` (Pro/Max) |
+| Claude Code | `statusLine` hook + opt-in `~/.claude` logs | `Verified` (hook) · `Estimated` (logs) |
+| Google Gemini | Opt-in `~/.gemini` CLI / manual for AI Pro and Ultra | `Manual` / `Unavailable` |
+| Google AI Studio | Cloud Monitoring API (`OAuth2` + GCP project) / key check | `Verified` (GCP) · `Unavailable` (free tier) |
+| Zhipu AI GLM | Z.ai and BigModel `/api/monitor/usage/quota/limit` | `Verified` |
+| DeepSeek | `GET https://api.deepseek.com/user/balance` | `Verified` |
+| Qwen (DashScope) | Regional key check / manual for Coding Plan | `Manual` / `Unavailable` |
+| Kimi (Moonshot) | `GET /v1/users/me/balance` (global and CN) | `Verified` |
+| GitHub Copilot | Org AI Credits & Billing REST API / manual for Pro | `Verified` (org) · `Manual` (personal) |
+| Cursor | Team Spend Admin API (`POST /teams/spend`) / manual | `Verified` (team) · `Manual` (Pro) |
+| Windsurf | Team credit balance service key / manual | `Verified` (team) · `Manual` (Pro) |
+| OpenRouter | `GET /api/v1/key` and `GET /api/v1/credits` | `Verified` |
+| xAI Grok | Management Billing Info API / manual for SuperGrok | `Verified` (team) · `Manual` (consumer) |
+| Mistral AI | Enterprise Admin Usage API / manual | `Verified` (enterprise) · `Manual` |
+| Perplexity | Org Usage Analytics API / manual for Pro | `Verified` (org) · `Manual` (Pro) |
 
----
-
-## Architecture
+## How it works
 
 ```mermaid
 flowchart LR
@@ -98,38 +85,34 @@ flowchart LR
     SYNC --> DB["Local SQLite (WAL Mode)"]
 ```
 
-### Core Guarantees
-- **Background Sync & Rate Limits:** Configurable (`1 / 5 / 10 / 15 / 30 min` or `Manual`), per-provider concurrency lock, exponential backoff (`30s` up to `30m`, honoring `Retry-After`), and offline fallback preserving last verified data.
-- **Native Windows Notifications:** 7 configurable alert rules (`<25%`, `<10%`, exhausted, reset, renewal approaching, critical API balance, disconnected) strictly deduplicated in SQLite.
-- **Health Color + Text Standard:** Green (`50–100%`), Yellow (`25–49%`), Orange (`10–24%`), Red (`0–9%`), Gray (`Unavailable`).
+The app refreshes in the background every 1, 5, 10, 15 or 30 minutes, or only when you ask. Each provider has its own lock, failed requests back off from 30 seconds up to 30 minutes (respecting `Retry-After`), and when you are offline it keeps showing the last verified numbers.
 
----
+There are seven notification rules: below 25%, below 10%, used up, reset, renewal coming up, low API balance and disconnected. Each one fires once per event; the app records sent notifications in SQLite.
 
-## Measured Build & Performance Metrics
+Colors follow the remaining share: green from 50 to 100%, yellow from 25 to 49%, orange from 10 to 24%, red below 10%, gray when the data is unavailable. The number is always shown next to the color.
 
-Measured directly from the production Windows x64 release build (`v0.1.0`):
+## Measured on v0.1.0
 
-| Metric | Measured Value |
+Taken from the Windows x64 release build.
+
+| What | Value |
 | :--- | :--- |
-| **Unit & Security Audit Tests** | `19 / 19` passing (`cargo test --offline`) |
-| **Widget JS Bundle (`widget.html`)** | `19.83 kB` (`5.43 kB` gzip) |
-| **Dashboard JS Bundle (`index.html`)** | `95.33 kB` (`23.83 kB` gzip) |
-| **Release Binary (`ai-pulse.exe`)** | `8.05 MiB` (stripped, ThinLTO) |
-| **NSIS Installer (`x64-setup.exe`)** | `2.76 MiB` |
-| **MSI Installers (`tr-TR` & `en-US`)** | `3.72 MiB` each |
-| **Rust Core Memory (5s idle)** | `28.9 MB` Working Set · `6.5 MB` Private |
-| **Child WebView2 Process (Dashboard open)** | `137.9 MB` Working Set (`release_memory_on_close` destroys Dashboard WebView2 when minimized to tray) |
+| Unit and security audit tests | `19 / 19` passing (`cargo test --offline`) |
+| Widget JS bundle (`widget.html`) | `19.83 kB` (`5.43 kB` gzip) |
+| Dashboard JS bundle (`index.html`) | `95.33 kB` (`23.83 kB` gzip) |
+| Release binary (`ai-pulse.exe`) | `8.05 MiB` (stripped, ThinLTO) |
+| NSIS installer (`x64-setup.exe`) | `2.76 MiB` |
+| MSI installers (`tr-TR` and `en-US`) | `3.72 MiB` each |
+| Rust core memory, idle for 5 s | `28.9 MB` working set · `6.5 MB` private |
+| WebView2 process with the dashboard open | `137.9 MB` working set; closing the dashboard to the tray destroys it (`release_memory_on_close`) |
 
----
+## Building
 
-## Development & Packaging
+You need Windows 10 or 11 with:
 
-### Prerequisites (Windows 10 / 11)
-- Rust (`1.80+`, `x86_64-pc-windows-msvc`) + Visual Studio Build Tools
-- Node.js (`20+`) & `pnpm`
-- WebView2 Runtime (built into Windows 11)
-
-### Commands
+- Rust `1.80+` (`x86_64-pc-windows-msvc`) and Visual Studio Build Tools
+- Node.js `20+` and `pnpm`
+- WebView2 Runtime (included in Windows 11)
 
 ```powershell
 # Install frontend dependencies
@@ -149,8 +132,6 @@ cargo test --manifest-path "src-tauri/Cargo.toml" --offline --all-targets
 pnpm tauri build --bundles nsis,msi
 ```
 
----
-
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
