@@ -17,7 +17,7 @@
 [![Tests](https://img.shields.io/badge/Tests-19%2F19%20Passing-22C55E?style=flat-square)](#)
 [![License](https://img.shields.io/badge/License-MIT-18181B?style=flat-square)](LICENSE)
 
-<p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a></p>
+<p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
 *Built for builders who juggle ChatGPT, Claude, Claude Code, Codex, Gemini, GLM, Cursor, Windsurf, OpenRouter, and API keys without opening 10 browser tabs.*
 

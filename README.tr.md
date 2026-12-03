@@ -18,7 +18,7 @@
 [![Tests](https://img.shields.io/badge/Tests-19%2F19%20Passing-22C55E?style=flat-square)](#)
 [![License](https://img.shields.io/badge/License-MIT-18181B?style=flat-square)](LICENSE)
 
-<p align="center"><a href="README.md">English</a> · <b>Türkçe</b></p>
+<p align="center"><a href="README.md">English</a> · <b>Türkçe</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
 *ChatGPT, Claude, Claude Code, Codex, Gemini, GLM, Cursor, Windsurf, OpenRouter ve API anahtarları arasında gidip gelen, bunun için 10 sekme açmak istemeyenler için.*
 
